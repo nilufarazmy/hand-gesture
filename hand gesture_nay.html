@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Hand Gesture Nilufar</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <style>
+    body {
+      text-align: center;
+      background: linear-gradient(135deg, #fbc2eb, #a6c1ee);
+      font-family: Arial;
+      color: white;
+    }
+    canvas {
+      border-radius: 20px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Show Your Fingers ✋</h1>
+<h2 id="text"></h2>
+
+<video class="input_video" style="display:none"></video>
+<canvas class="output_canvas" width="640" height="480"></canvas>
+
+<script>
+const videoElement = document.querySelector('.input_video');
+const canvasElement = document.querySelector('.output_canvas');
+const canvasCtx = canvasElement.getContext('2d');
+const textDisplay = document.getElementById("text");
+
+let lastSpoken = "";
+
+function speak(text) {
+  if (text && text !== lastSpoken) {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "en-US";
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utterance);
+    lastSpoken = text;
+  }
+}
+
+function countFingers(landmarks) {
+  let tips = [4, 8, 12, 16, 20];
+  let fingers = 0;
+
+  for (let i = 1; i < 5; i++) {
+    if (landmarks[tips[i]].y < landmarks[tips[i] - 2].y) {
+      fingers++;
+    }
+  }
+
+  if (landmarks[4].x < landmarks[3].x) {
+    fingers++;
+  }
+
+  return fingers;
+}
+
+function getMessage(count) {
+  if (count === 5) return "Hello";
+  if (count === 1) return "My name is";
+  if (count === 2) return "Nilufar";
+  if (count === 3) return "Azmy";
+  if (count === 4) return "Nice to meet you";
+  return "";
+}
+
+const hands = new Hands({
+  locateFile: (file) =>
+    `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+});
+
+hands.setOptions({
+  maxNumHands: 1,
+  modelComplexity: 1,
+  minDetectionConfidence: 0.7,
+  minTrackingConfidence: 0.7
+});
+
+hands.onResults(results => {
+  canvasCtx.save();
+  canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+  canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+  if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+    const landmarks = results.multiHandLandmarks[0];
+
+    drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS);
+    drawLandmarks(canvasCtx, landmarks);
+
+    let count = countFingers(landmarks);
+    let message = getMessage(count);
+
+    textDisplay.innerText = message;
+    speak(message);
+  } else {
+    textDisplay.innerText = "";
+  }
+
+  canvasCtx.restore();
+});
+
+const camera = new Camera(videoElement, {
+  onFrame: async () => {
+    await hands.send({ image: videoElement });
+  },
+  width: 640,
+  height: 480
+});
+
+camera.start();
+</script>
+
+</body>
+</html>
